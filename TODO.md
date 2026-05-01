@@ -1,0 +1,2 @@
+- [ ] A LOT is missing from this rewrite from wt bash script, where is bootstrap script? Also no explanation in readme
+- [ ] Messy code
