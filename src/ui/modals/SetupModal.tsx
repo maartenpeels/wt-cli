@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { Box, Text } from 'ink';
+import { Box, Text, useInput } from 'ink';
 import { StatusMessage, Spinner } from '@inkjs/ui';
 import path from 'path';
 import { WorkspaceContext } from '../../lib/workspace.js';
 import { scaffoldLocalRepo } from '../../lib/scaffold.js';
+import { useModalFocus } from '../FocusContext.js';
 
 type Phase = 'running' | 'done' | 'error';
 
@@ -16,10 +17,14 @@ export default function SetupModal({ ctx, onDone }: Props) {
   const [phase, setPhase] = useState<Phase>('running');
   const [errorMsg, setErrorMsg] = useState('');
   const [lines, setLines] = useState<string[]>([]);
+  const ready = useModalFocus();
 
-  useEffect(() => {
-    run();
-  }, []);
+  useEffect(() => { run(); }, []);
+
+  useInput((_input, _key) => {
+    if (!ready.current) return;
+    if (phase === 'done' || phase === 'error') { onDone(); }
+  });
 
   async function run() {
     const projectName = path.basename(ctx.baseRepoPath);

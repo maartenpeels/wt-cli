@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
-import { Box, Text } from 'ink';
+import { Box, Text, useInput } from 'ink';
 import { TextInput, StatusMessage, Spinner } from '@inkjs/ui';
 import path from 'path';
 import { WorkspaceContext } from '../../lib/workspace.js';
 import { addWorktree, fetchBranch } from '../../lib/git.js';
 import { runBootstrap } from '../../lib/bootstrap.js';
 import DevModal from './DevModal.js';
+import { useModalFocus } from '../FocusContext.js';
 
 type Phase = 'branch-input' | 'creating' | 'dev-choice' | 'done' | 'error';
 
@@ -21,6 +22,13 @@ export default function AddModal({ ctx, fetchFirst = false, onDone, onCancel }: 
   const [branch, setBranch] = useState('');
   const [wtPath, setWtPath] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
+  const ready = useModalFocus();
+
+  useInput((input, key) => {
+    if (!ready.current) return;
+    if (phase === 'branch-input' && key.escape) { onCancel(); return; }
+    if (phase === 'error') { onCancel(); return; }
+  });
 
   async function handleBranch(value: string) {
     if (!value.trim()) { onCancel(); return; }

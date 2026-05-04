@@ -7,7 +7,11 @@ import { addWorktree, fetchBranch } from '../lib/git.js';
 import { runBootstrap } from '../lib/bootstrap.js';
 import DevModal from '../ui/modals/DevModal.js';
 
-type Phase = 'creating' | 'dev-choice' | 'done' | 'error';
+type Phase = 'creating' | 'bootstrapping' | 'dev-choice' | 'done' | 'error';
+
+function addLine(setter: React.Dispatch<React.SetStateAction<string[]>>) {
+  return (line: string) => setter((prev) => [...prev, line]);
+}
 
 interface Props {
   branch: string;
@@ -19,6 +23,8 @@ export default function AddCommand({ branch, fetchFirst = false }: Props) {
   const [phase, setPhase] = useState<Phase>('creating');
   const [wtPath, setWtPath] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
+  const [outputLines, setOutputLines] = useState<string[]>([]);
+  const [spinnerLabel, setSpinnerLabel] = useState('');
 
   useEffect(() => {
     run();
@@ -30,9 +36,20 @@ export default function AddCommand({ branch, fetchFirst = false }: Props) {
       const dest = path.join(ctx.workspaceRoot, branch);
       setWtPath(dest);
 
-      if (fetchFirst) await fetchBranch(ctx.baseRepoPath, branch);
-      await addWorktree(ctx.baseRepoPath, branch, dest);
-      await runBootstrap(dest, ctx.localDir);
+      const push = addLine(setOutputLines);
+
+      if (fetchFirst) {
+        setSpinnerLabel(`Fetching ${branch}…`);
+        await fetchBranch(ctx.baseRepoPath, branch, push);
+      }
+
+      setSpinnerLabel(`Creating worktree: ${branch}…`);
+      await addWorktree(ctx.baseRepoPath, branch, dest, push);
+
+      setSpinnerLabel('Running bootstrap…');
+      setPhase('bootstrapping');
+      await runBootstrap(dest, ctx.localDir, push);
+
       setPhase('dev-choice');
     } catch (e) {
       setErrorMsg(e instanceof Error ? e.message : String(e));
@@ -40,8 +57,13 @@ export default function AddCommand({ branch, fetchFirst = false }: Props) {
     }
   }
 
-  if (phase === 'creating') {
-    return <Spinner label={fetchFirst ? `Fetching + creating: ${branch}…` : `Creating worktree: ${branch}…`} />;
+  if (phase === 'creating' || phase === 'bootstrapping') {
+    return (
+      <Box flexDirection="column">
+        {outputLines.map((l, i) => <Text key={i} dimColor>{l}</Text>)}
+        <Spinner label={spinnerLabel || (fetchFirst ? `Fetching + creating: ${branch}…` : `Creating worktree: ${branch}…`)} />
+      </Box>
+    );
   }
 
   if (phase === 'dev-choice') {

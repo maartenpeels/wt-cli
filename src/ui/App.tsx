@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Box, Text, useApp, useInput, useStdout } from 'ink';
+import { FocusProvider, useAppHasFocus, useIsModalActiveRef } from './FocusContext.js';
 import path from 'path';
 import WorktreeList from './WorktreeList.js';
 import WorktreeDetail from './WorktreeDetail.js';
@@ -16,6 +17,10 @@ import fs from 'fs';
 export type AppView = 'list' | 'add' | 'pr' | 'dev' | 'delete' | 'setup';
 
 export default function App() {
+  return <FocusProvider><AppInner /></FocusProvider>;
+}
+
+function AppInner() {
   const { exit } = useApp();
   const { stdout } = useStdout();
   const cols = stdout?.columns ?? 120;
@@ -26,6 +31,7 @@ export default function App() {
   const [sessions, setSessions] = useState<Record<string, 'tmux' | 'cmux' | null>>({});
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [view, setView] = useState<AppView>('list');
+  const [modalWorktree, setModalWorktree] = useState<WorktreeWithStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   // Alternate screen + hide cursor
@@ -68,22 +74,25 @@ export default function App() {
       .catch((e) => setError(e instanceof Error ? e.message : String(e)));
   }, []);
 
-  // 5s poll
+  const isModalActiveRef = useIsModalActiveRef();
+
+  // 5s poll — skipped while any modal is active to avoid git calls on paths
+  // that may be mid-removal.
   useEffect(() => {
     if (!ctx) return;
-    const id = setInterval(() => refresh(), 5000);
+    const id = setInterval(() => { if (!isModalActiveRef.current) refresh(); }, 5000);
     return () => clearInterval(id);
   }, [ctx]);
 
+  const appHasFocus = useAppHasFocus();
   useInput((input, key) => {
-    if (key.escape && view !== 'list') { setView('list'); return; }
-    if (view !== 'list') return;
+    if (!appHasFocus) return;
     if (input === 'q') { exit(); return; }
     if (key.upArrow) { setSelectedIndex((i) => Math.max(0, i - 1)); return; }
     if (key.downArrow) { setSelectedIndex((i) => Math.min(worktrees.length - 1, i + 1)); return; }
     if (input === 'a') { setView('add'); return; }
     if (input === 'p') { setView('pr'); return; }
-    if (input === 'd' && worktrees[selectedIndex] && !worktrees[selectedIndex]!.isMain) { setView('delete'); return; }
+    if (input === 'd' && worktrees[selectedIndex] && !worktrees[selectedIndex]!.isMain) { setModalWorktree(worktrees[selectedIndex]!); setView('delete'); return; }
     if ((input === 'o' || key.return) && worktrees[selectedIndex]) { setView('dev'); return; }
     if (input === 's' && ctx && !fs.existsSync(ctx.localDir)) { setView('setup'); return; }
   });
@@ -138,9 +147,9 @@ export default function App() {
               onCancel={() => setView('list')}
             />
           )}
-          {view === 'delete' && selected && ctx && (
+          {view === 'delete' && modalWorktree && ctx && (
             <DeleteModal
-              worktree={selected}
+              worktree={modalWorktree}
               ctx={ctx}
               onDone={() => { refresh(); setView('list'); }}
               onCancel={() => setView('list')}

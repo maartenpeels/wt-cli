@@ -1,13 +1,12 @@
 import React, { useState, useEffect } from 'react';
-import { Box, Text } from 'ink';
-import { TextInput, StatusMessage, Spinner } from '@inkjs/ui';
-import path from 'path';
-import { WorktreeWithStatus, getStatusShort, removeWorktree, deleteBranch } from '../../lib/git.js';
-import { killTmuxSession, killCmuxWorkspace } from '../../lib/multiplexer.js';
-import { runConfigRemove } from '../../lib/bootstrap.js';
+import { Box, Text, useInput } from 'ink';
+import { StatusMessage, Spinner } from '@inkjs/ui';
+import { WorktreeWithStatus, getStatusShort, deleteBranch } from '../../lib/git.js';
 import { WorkspaceContext } from '../../lib/workspace.js';
+import { removeWorktreeWithCleanup } from '../../lib/remove.js';
+import { useModalFocus } from '../FocusContext.js';
 
-type Phase = 'loading-status' | 'confirm' | 'confirm-dirty' | 'branch-delete' | 'removing' | 'done' | 'error';
+type Phase = 'loading-status' | 'confirm' | 'confirm-dirty' | 'removing' | 'branch-delete' | 'error';
 
 interface Props {
   worktree: WorktreeWithStatus;
@@ -20,6 +19,7 @@ export default function DeleteModal({ worktree, ctx, onDone, onCancel }: Props) 
   const [phase, setPhase] = useState<Phase>('loading-status');
   const [statusOutput, setStatusOutput] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
+  const ready = useModalFocus();
 
   useEffect(() => {
     getStatusShort(worktree.path)
@@ -30,15 +30,24 @@ export default function DeleteModal({ worktree, ctx, onDone, onCancel }: Props) 
       .catch(() => setPhase('confirm'));
   }, []);
 
+  useInput((input, key) => {
+    if (!ready.current) return;
+    if (phase === 'confirm' || phase === 'confirm-dirty') {
+      if (key.escape) { onCancel(); return; }
+      if (input.toLowerCase() === 'y') doRemove();
+      else if (input.toLowerCase() === 'n' || key.return) onCancel();
+    } else if (phase === 'branch-delete') {
+      if (input.toLowerCase() === 'y') doDeleteBranch(true);
+      else if (input.toLowerCase() === 'n' || key.return || key.escape) doDeleteBranch(false);
+    } else if (phase === 'error') {
+      onCancel();
+    }
+  });
+
   async function doRemove() {
     setPhase('removing');
     try {
-      await runConfigRemove(worktree.path);
-      await killTmuxSession(worktree.path);
-      if (worktree.branch !== '(detached HEAD)') {
-        await killCmuxWorkspace(path.basename(ctx.baseRepoPath), worktree.branch);
-      }
-      await removeWorktree(ctx.baseRepoPath, worktree.path);
+      await removeWorktreeWithCleanup(worktree, ctx);
       if (worktree.branch !== '(detached HEAD)') {
         setPhase('branch-delete');
       } else {
@@ -50,9 +59,8 @@ export default function DeleteModal({ worktree, ctx, onDone, onCancel }: Props) 
     }
   }
 
-  async function handleBranchDelete(value: string) {
-    const v = value.trim().toLowerCase();
-    if (v === 'y') {
+  async function doDeleteBranch(deleteIt: boolean) {
+    if (deleteIt) {
       try {
         await deleteBranch(ctx.baseRepoPath, worktree.branch, false);
       } catch {
@@ -74,7 +82,7 @@ export default function DeleteModal({ worktree, ctx, onDone, onCancel }: Props) 
         {statusOutput.split('\n').map((l, i) => <Text key={i} dimColor>{l}</Text>)}
         <Text> </Text>
         <Text>Proceed with removal? [y/N]: </Text>
-        <TextInput placeholder="N" onSubmit={(v) => v.toLowerCase() === 'y' ? doRemove() : onCancel()} />
+        <Text dimColor>Esc to cancel</Text>
       </Box>
     );
   }
@@ -86,7 +94,7 @@ export default function DeleteModal({ worktree, ctx, onDone, onCancel }: Props) 
         <Text dimColor>{worktree.path}</Text>
         <Text> </Text>
         <Text>Confirm [y/N]: </Text>
-        <TextInput placeholder="N" onSubmit={(v) => v.toLowerCase() === 'y' ? doRemove() : onCancel()} />
+        <Text dimColor>Esc to cancel</Text>
       </Box>
     );
   }
@@ -99,7 +107,6 @@ export default function DeleteModal({ worktree, ctx, onDone, onCancel }: Props) 
     return (
       <Box flexDirection="column" borderStyle="round" paddingX={2} paddingY={1} width={60}>
         <Text>Also delete branch <Text color="cyan">{worktree.branch}</Text>? [y/N]: </Text>
-        <TextInput placeholder="N" onSubmit={handleBranchDelete} />
       </Box>
     );
   }

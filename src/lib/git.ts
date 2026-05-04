@@ -1,4 +1,21 @@
 import { execa } from 'execa';
+import fs from 'fs';
+
+async function streamExeca(cmd: string[], onLine?: (line: string) => void): Promise<void> {
+  const [bin, ...args] = cmd as [string, ...string[]];
+  const proc = execa(bin, args, { all: true });
+  if (onLine && proc.all) {
+    let buf = '';
+    proc.all.on('data', (chunk: Buffer) => {
+      buf += chunk.toString();
+      const lines = buf.split('\n');
+      buf = lines.pop() ?? '';
+      lines.forEach(onLine);
+    });
+    proc.all.on('end', () => { if (buf) onLine(buf); });
+  }
+  await proc;
+}
 
 export interface Worktree {
   path: string;
@@ -44,7 +61,7 @@ export function parseWorktreeList(porcelain: string, baseRepoPath: string): Work
 
 export async function listWorktrees(baseRepoPath: string): Promise<Worktree[]> {
   const { stdout } = await execa('git', ['-C', baseRepoPath, 'worktree', 'list', '--porcelain']);
-  return parseWorktreeList(stdout, baseRepoPath);
+  return parseWorktreeList(stdout, baseRepoPath).filter((wt) => fs.existsSync(wt.path));
 }
 
 export async function getWorktreeStatus(wtPath: string): Promise<WorktreeStatus> {
@@ -70,14 +87,15 @@ export async function getStatusShort(wtPath: string): Promise<string> {
 export async function addWorktree(
   baseRepoPath: string,
   branch: string,
-  wtPath: string
+  wtPath: string,
+  onLine?: (line: string) => void,
 ): Promise<void> {
   const hasLocal = await execa('git', ['-C', baseRepoPath, 'show-ref', '--verify', '--quiet', `refs/heads/${branch}`])
     .then(() => true)
     .catch(() => false);
 
   if (hasLocal) {
-    await execa('git', ['-C', baseRepoPath, 'worktree', 'add', wtPath, branch]);
+    await streamExeca(['git', '-C', baseRepoPath, 'worktree', 'add', wtPath, branch], onLine);
     return;
   }
 
@@ -86,19 +104,18 @@ export async function addWorktree(
     .catch(() => false);
 
   if (hasRemote) {
-    await execa('git', ['-C', baseRepoPath, 'worktree', 'add', '--track', '-b', branch, wtPath, `origin/${branch}`]);
+    await streamExeca(['git', '-C', baseRepoPath, 'worktree', 'add', '--track', '-b', branch, wtPath, `origin/${branch}`], onLine);
     return;
   }
 
-  // New branch from remote HEAD
   const remoteHeadResult = await execa('git', ['-C', baseRepoPath, 'symbolic-ref', 'refs/remotes/origin/HEAD'])
     .then((r) => r.stdout.trim().replace('refs/remotes/', ''))
     .catch(() => '');
 
   if (remoteHeadResult) {
-    await execa('git', ['-C', baseRepoPath, 'worktree', 'add', '-b', branch, wtPath, remoteHeadResult]);
+    await streamExeca(['git', '-C', baseRepoPath, 'worktree', 'add', '-b', branch, wtPath, remoteHeadResult], onLine);
   } else {
-    await execa('git', ['-C', baseRepoPath, 'worktree', 'add', '-b', branch, wtPath]);
+    await streamExeca(['git', '-C', baseRepoPath, 'worktree', 'add', '-b', branch, wtPath], onLine);
   }
 }
 
@@ -110,6 +127,10 @@ export async function deleteBranch(baseRepoPath: string, branch: string, force =
   await execa('git', ['-C', baseRepoPath, 'branch', force ? '-D' : '-d', branch]);
 }
 
-export async function fetchBranch(baseRepoPath: string, branch: string): Promise<void> {
-  await execa('git', ['-C', baseRepoPath, 'fetch', 'origin', branch]);
+export async function fetchBranch(
+  baseRepoPath: string,
+  branch: string,
+  onLine?: (line: string) => void,
+): Promise<void> {
+  await streamExeca(['git', '-C', baseRepoPath, 'fetch', 'origin', branch], onLine);
 }
