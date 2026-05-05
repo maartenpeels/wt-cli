@@ -134,3 +134,27 @@ export async function fetchBranch(
 ): Promise<void> {
   await streamExeca(['git', '-C', baseRepoPath, 'fetch', 'origin', branch], onLine);
 }
+
+export interface RemoteBranch {
+  name: string;
+  date: string;
+}
+
+export async function listRemoteBranches(baseRepoPath: string): Promise<RemoteBranch[]> {
+  const { stdout } = await execa('git', [
+    '-C', baseRepoPath,
+    'branch', '-r',
+    '--sort=-committerdate',
+    '--format=%(refname:short)\t%(committerdate:relative)',
+  ]);
+  return stdout
+    .split('\n')
+    .filter(Boolean)
+    .filter(line => !line.includes('HEAD'))
+    .map(line => {
+      const tab = line.indexOf('\t');
+      const name = line.slice(0, tab).trim().replace(/^origin\//, '');
+      const date = line.slice(tab + 1).trim();
+      return { name, date };
+    });
+}

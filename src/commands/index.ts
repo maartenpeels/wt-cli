@@ -29,14 +29,28 @@ export async function runCommand(command: string, args: string[]): Promise<void>
       return;
     }
     case 'add': {
-      if (!args[0]) { process.stderr.write('Usage: wt add <branch>\n'); process.exit(1); }
+      if (!args[0]) {
+        const { getWorkspaceContext } = await import('../lib/workspace.js');
+        const ctx = await getWorkspaceContext();
+        const { default: IssuePickerModal } = await import('../ui/modals/IssuePickerModal.js');
+        const { waitUntilExit } = render(React.createElement(IssuePickerModal, { ctx, onDone: () => {}, onCancel: () => {} }));
+        await waitUntilExit();
+        return;
+      }
       const { default: AddCommand } = await import('./add.js');
       const { waitUntilExit } = render(React.createElement(AddCommand, { branch: args[0] }));
       await waitUntilExit();
       return;
     }
     case 'pr': {
-      if (!args[0]) { process.stderr.write('Usage: wt pr <branch>\n'); process.exit(1); }
+      if (!args[0]) {
+        const { getWorkspaceContext } = await import('../lib/workspace.js');
+        const ctx = await getWorkspaceContext();
+        const { default: BranchPickerModal } = await import('../ui/modals/BranchPickerModal.js');
+        const { waitUntilExit } = render(React.createElement(BranchPickerModal, { ctx, onDone: () => {}, onCancel: () => {} }));
+        await waitUntilExit();
+        return;
+      }
       const { default: PrCommand } = await import('./pr.js');
       const { waitUntilExit } = render(React.createElement(PrCommand, { branch: args[0] }));
       await waitUntilExit();

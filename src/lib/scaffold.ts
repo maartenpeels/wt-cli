@@ -31,6 +31,23 @@ const STOW_IGNORE = `\
 ^\\.stow-local-ignore$
 ^local$
 ^README.*$
+^wt\\.yaml$
+`;
+
+const WT_CONFIG = `\
+# wt configuration for this project.
+# This file lives in the -local repo and is not committed to the main project.
+
+# Command to run in the AI pane when opening a dev session.
+# ai_cmd: claude
+
+# Azure Boards — enables work item picker in 'wt add' / TUI 'a' key.
+# Requires: az login && az extension add --name azure-devops
+#
+# azure:
+#   org: https://dev.azure.com/MyOrg
+#   project: MyProject
+#   wiql: "SELECT [System.Id], [System.Title] FROM WorkItems WHERE [System.AssignedTo] = @Me AND [System.State] NOT IN ('Closed', 'Resolved', 'Done', 'Removed') ORDER BY [System.ChangedDate] DESC"
 `;
 
 export async function scaffoldLocalRepo(
@@ -50,6 +67,7 @@ export async function scaffoldLocalRepo(
   fs.chmodSync(bootstrapPath, 0o755);
 
   fs.writeFileSync(path.join(localDir, '.stow-local-ignore'), STOW_IGNORE);
+  fs.writeFileSync(path.join(localDir, 'wt.yaml'), WT_CONFIG);
 
   await execa('git', ['-C', localDir, 'init', '--quiet']);
   await execa('git', ['-C', localDir, 'add', '.']);

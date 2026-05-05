@@ -2,17 +2,19 @@ import React, { useState } from 'react';
 import { Box, Text, useInput } from 'ink';
 import { TextInput, StatusMessage, Spinner } from '@inkjs/ui';
 import { openTmux, openCmux } from '../../lib/multiplexer.js';
+import { loadConfig } from '../../lib/config.js';
 import { useModalFocus } from '../FocusContext.js';
 
 type Phase = 'choice' | 'opening' | 'error';
 
 interface Props {
   wtPath: string;
+  localDir: string;
   onDone: () => void;
   onCancel: () => void;
 }
 
-export default function DevModal({ wtPath, onDone, onCancel }: Props) {
+export default function DevModal({ wtPath, localDir, onDone, onCancel }: Props) {
   const [phase, setPhase] = useState<Phase>('choice');
   const [errorMsg, setErrorMsg] = useState('');
   const ready = useModalFocus();
@@ -30,8 +32,9 @@ export default function DevModal({ wtPath, onDone, onCancel }: Props) {
 
     setPhase('opening');
     try {
-      if (v === 'c') await openCmux(wtPath);
-      else await openTmux(wtPath);
+      const { ai_cmd } = loadConfig(localDir);
+      if (v === 'c') await openCmux(wtPath, ai_cmd);
+      else await openTmux(wtPath, ai_cmd);
       onDone();
     } catch (e) {
       setErrorMsg(e instanceof Error ? e.message : String(e));

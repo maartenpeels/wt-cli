@@ -102,10 +102,11 @@ The key file is `local/bin/bootstrap`. Whenever `wt add` or `wt pr` creates a ne
 
 ## Roadmap
 
+- [ ] Use git description in combination with jira cli to set it to the ticket description (git-hooks)
+- [ ] Show Claude summaries on tui (press number to go to specific agent in cmux)
 - [ ] **Customizable dev sessions** — configure the tabs opened in a session and the commands run inside them, per project or globally
 - [ ] **Stale worktree detection** — flag worktrees whose branch has been merged or deleted on the remote, with a quick cleanup option
 - [ ] **Remote branch picker** — interactive list of remote branches for `wt pr` instead of typing the name
-- [ ] **More multiplexer support** — E.g. Zellij and WezTerm
 
 ## Installation
 

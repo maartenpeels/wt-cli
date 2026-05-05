@@ -5,10 +5,11 @@ import path from 'path';
 import WorktreeList from './WorktreeList.js';
 import WorktreeDetail from './WorktreeDetail.js';
 import KeyBar from './KeyBar.js';
-import AddModal from './modals/AddModal.js';
 import DevModal from './modals/DevModal.js';
 import DeleteModal from './modals/DeleteModal.js';
 import SetupModal from './modals/SetupModal.js';
+import BranchPickerModal from './modals/BranchPickerModal.js';
+import IssuePickerModal from './modals/IssuePickerModal.js';
 import { getWorkspaceContext, WorkspaceContext } from '../lib/workspace.js';
 import { listWorktrees, getWorktreeStatus, WorktreeWithStatus } from '../lib/git.js';
 import { hasActiveSession } from '../lib/multiplexer.js';
@@ -132,17 +133,24 @@ function AppInner() {
         </Box>
       ) : (
         <Box flexGrow={1} alignItems="center" justifyContent="center">
-          {(view === 'add' || view === 'pr') && ctx && (
-            <AddModal
+          {view === 'add' && ctx && (
+            <IssuePickerModal
               ctx={ctx}
-              fetchFirst={view === 'pr'}
               onDone={() => { refresh(); setView('list'); }}
               onCancel={() => setView('list')}
             />
           )}
-          {view === 'dev' && selected && (
+          {view === 'pr' && ctx && (
+            <BranchPickerModal
+              ctx={ctx}
+              onDone={() => { refresh(); setView('list'); }}
+              onCancel={() => setView('list')}
+            />
+          )}
+          {view === 'dev' && selected && ctx && (
             <DevModal
               wtPath={selected.path}
+              localDir={ctx.localDir}
               onDone={() => setView('list')}
               onCancel={() => setView('list')}
             />

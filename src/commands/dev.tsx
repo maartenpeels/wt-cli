@@ -15,11 +15,13 @@ export default function DevCommand({ name }: Props) {
   const [phase, setPhase] = useState<Phase>('loading');
   const [worktrees, setWorktrees] = useState<WorktreeWithStatus[]>([]);
   const [wtPath, setWtPath] = useState('');
+  const [localDir, setLocalDir] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
 
   useEffect(() => {
     getWorkspaceContext()
       .then(async (ctx) => {
+        setLocalDir(ctx.localDir);
         const wts = await listWorktrees(ctx.baseRepoPath);
         const withStatus = await Promise.all(
           wts.map(async (w) => ({ ...w, status: await getWorktreeStatus(w.path) }))
@@ -62,6 +64,7 @@ export default function DevCommand({ name }: Props) {
     return (
       <DevModal
         wtPath={wtPath}
+        localDir={localDir}
         onDone={() => setPhase('done')}
         onCancel={() => setPhase('done')}
       />

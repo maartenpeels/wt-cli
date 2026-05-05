@@ -22,6 +22,7 @@ export default function AddCommand({ branch, fetchFirst = false }: Props) {
   const { exit } = useApp();
   const [phase, setPhase] = useState<Phase>('creating');
   const [wtPath, setWtPath] = useState('');
+  const [localDir, setLocalDir] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
   const [outputLines, setOutputLines] = useState<string[]>([]);
   const [spinnerLabel, setSpinnerLabel] = useState('');
@@ -35,6 +36,7 @@ export default function AddCommand({ branch, fetchFirst = false }: Props) {
       const ctx = await getWorkspaceContext();
       const dest = path.join(ctx.workspaceRoot, branch);
       setWtPath(dest);
+      setLocalDir(ctx.localDir);
 
       const push = addLine(setOutputLines);
 
@@ -70,6 +72,7 @@ export default function AddCommand({ branch, fetchFirst = false }: Props) {
     return (
       <DevModal
         wtPath={wtPath}
+        localDir={localDir}
         onDone={() => { setPhase('done'); exit(); }}
         onCancel={() => { setPhase('done'); exit(); }}
       />

@@ -76,6 +76,7 @@ export default function AddModal({ ctx, fetchFirst = false, onDone, onCancel }: 
     return (
       <DevModal
         wtPath={wtPath}
+        localDir={ctx.localDir}
         onDone={onDone}
         onCancel={onDone}
       />

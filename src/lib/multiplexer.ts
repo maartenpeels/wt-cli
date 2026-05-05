@@ -2,7 +2,7 @@ import { execa } from 'execa';
 import path from 'path';
 
 const CMUX_BIN = process.env['CMUX_BIN'] ?? '/Applications/cmux.app/Contents/Resources/bin/cmux';
-const AI_CMD = process.env['WT_AI_CMD'] ?? 'claude-rts'; // TODO: should come from config and default to claude
+const DEFAULT_AI_CMD = process.env['WT_AI_CMD'] ?? 'claude-rts';
 
 async function cmux(...args: string[]): Promise<string> {
   const { stdout } = await execa(CMUX_BIN, args).catch((e) => {
@@ -23,7 +23,7 @@ function extractRef(output: string): string {
   return match[0]!;
 }
 
-export async function openCmux(wtPath: string): Promise<void> {
+export async function openCmux(wtPath: string, aiCmd?: string): Promise<void> {
   const mainWt = (await execa('git', ['-C', wtPath, 'worktree', 'list', '--porcelain'])).stdout
     .split('\n')
     .find((l) => l.startsWith('worktree '))
@@ -58,11 +58,11 @@ export async function openCmux(wtPath: string): Promise<void> {
   await cmux('send', '--workspace', ws, '--surface', sShell, `tmux new-session -A -s "${tmuxSession}" -c "${wtPath}"`);
   await cmux('send-key', '--workspace', ws, '--surface', sShell, 'Enter');
 
-  await cmux('send', '--workspace', ws, '--surface', sAi, AI_CMD);
+  await cmux('send', '--workspace', ws, '--surface', sAi, aiCmd ?? DEFAULT_AI_CMD);
   await cmux('send-key', '--workspace', ws, '--surface', sAi, 'Enter');
 }
 
-export async function openTmux(wtPath: string): Promise<void> {
+export async function openTmux(wtPath: string, aiCmd?: string): Promise<void> {
   const session = path.basename(wtPath).replace(/\./g, '-');
 
   const alreadyExists = await execa('tmux', ['has-session', '-t', session])
@@ -83,7 +83,7 @@ export async function openTmux(wtPath: string): Promise<void> {
   await execa('tmux', ['new-window', '-t', session, '-n', 'shell', '-c', wtPath]);
 
   await execa('tmux', ['new-window', '-t', session, '-n', 'ai', '-c', wtPath]);
-  await execa('tmux', ['send-keys', '-t', `${session}:ai`, AI_CMD, 'Enter']);
+  await execa('tmux', ['send-keys', '-t', `${session}:ai`, aiCmd ?? DEFAULT_AI_CMD, 'Enter']);
 
   await execa('tmux', ['select-window', '-t', `${session}:nvim`]);
   await attachTmux(session);
