@@ -3,7 +3,7 @@ import { Box, Text, useInput } from 'ink';
 import { Spinner, StatusMessage } from '@inkjs/ui';
 import path from 'path';
 import { WorkspaceContext } from '../../lib/workspace.js';
-import { addWorktree } from '../../lib/git.js';
+import { addWorktree, setBranchDescription } from '../../lib/git.js';
 import { runBootstrap } from '../../lib/bootstrap.js';
 import { loadConfig } from '../../lib/config.js';
 import { listAzureWorkItems, slugifyWorkItem, AzureWorkItem } from '../../lib/azure.js';
@@ -27,6 +27,7 @@ export default function IssuePickerModal({ ctx, onDone, onCancel }: Props) {
   const [workItemMap, setWorkItemMap] = useState<Map<number, AzureWorkItem>>(new Map());
   const [azureLoading, setAzureLoading] = useState(false);
   const [branchInput, setBranchInput] = useState('');
+  const [selectedDescription, setSelectedDescription] = useState('');
   const [wtPath, setWtPath] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
   const ready = useModalFocus();
@@ -76,11 +77,13 @@ export default function IssuePickerModal({ ctx, onDone, onCancel }: Props) {
   function handlePickerSelect(item: PickerItem) {
     if (item.value === FREE_TEXT_VALUE) {
       setBranchInput('');
+      setSelectedDescription('');
       setPhase('branch-confirm');
       return;
     }
     const workItem = workItemMap.get(Number(item.value));
     setBranchInput(workItem ? slugifyWorkItem(workItem.id, workItem.title) : item.value.toLowerCase());
+    setSelectedDescription(workItem ? workItem.title : '');
     setPhase('branch-confirm');
   }
 
@@ -90,6 +93,9 @@ export default function IssuePickerModal({ ctx, onDone, onCancel }: Props) {
     setPhase('creating');
     try {
       await addWorktree(ctx.baseRepoPath, branch, dest);
+      if (selectedDescription) {
+        await setBranchDescription(ctx.baseRepoPath, branch, selectedDescription);
+      }
       await runBootstrap(dest, ctx.localDir);
       setPhase('dev-choice');
     } catch (e) {

@@ -55,6 +55,9 @@ export default function WorktreeDetail({ worktree, session }: Props) {
 
       <Text> </Text>
       <Text>Branch:  <Text color="cyan">{worktree.branch}</Text></Text>
+      {worktree.description && (
+        <Text>         <Text dimColor>{worktree.description}</Text></Text>
+      )}
       <Text>Path:    <Text dimColor>{displayPath}</Text></Text>
       <Text>Session: <Text color={session ? 'green' : 'gray'}>{session ?? 'none'}</Text></Text>
     </Box>

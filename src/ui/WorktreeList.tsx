@@ -23,16 +23,24 @@ export default function WorktreeList({ worktrees, selectedIndex }: Props) {
         const badge = statusBadge(wt.status);
         const isSelected = i === selectedIndex;
         const label = wt.isMain ? `${wt.branch} (MAIN)` : wt.branch;
+        const desc = wt.description ?? '';
 
         return (
-          <Box key={wt.path}>
-            <Text color={isSelected ? 'cyan' : undefined} bold={isSelected}>
-              {isSelected ? '▶ ' : '  '}
-              {label.padEnd(24)}
-            </Text>
-            <Text color={badge.color as any} dimColor={!isSelected}>
-              {badge.text}
-            </Text>
+          <Box key={wt.path} flexDirection="column">
+            <Box>
+              <Text color={isSelected ? 'cyan' : undefined} bold={isSelected}>
+                {isSelected ? '▶ ' : '  '}
+                {label.padEnd(24)}
+              </Text>
+              <Text color={badge.color as any} dimColor={!isSelected}>
+                {badge.text}
+              </Text>
+            </Box>
+            {desc ? (
+              <Text dimColor>
+                {'   '}{desc.length > 28 ? desc.slice(0, 25) + '…' : desc}
+              </Text>
+            ) : null}
           </Box>
         );
       })}

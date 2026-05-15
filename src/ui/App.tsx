@@ -11,7 +11,7 @@ import SetupModal from './modals/SetupModal.js';
 import BranchPickerModal from './modals/BranchPickerModal.js';
 import IssuePickerModal from './modals/IssuePickerModal.js';
 import { getWorkspaceContext, WorkspaceContext } from '../lib/workspace.js';
-import { listWorktrees, getWorktreeStatus, WorktreeWithStatus } from '../lib/git.js';
+import { listWorktrees, getWorktreeStatus, getBranchDescription, WorktreeWithStatus } from '../lib/git.js';
 import { hasActiveSession } from '../lib/multiplexer.js';
 import fs from 'fs';
 
@@ -51,7 +51,11 @@ function AppInner() {
     try {
       const wts = await listWorktrees(c.baseRepoPath);
       const withStatus = await Promise.all(
-        wts.map(async (wt) => ({ ...wt, status: await getWorktreeStatus(wt.path) }))
+        wts.map(async (wt) => ({
+          ...wt,
+          status: await getWorktreeStatus(wt.path),
+          description: await getBranchDescription(c.baseRepoPath, wt.branch),
+        }))
       );
       const sessionMap: Record<string, 'tmux' | 'cmux' | null> = {};
       for (const wt of withStatus) {

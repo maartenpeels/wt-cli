@@ -21,6 +21,7 @@ export interface Worktree {
   path: string;
   branch: string;
   isMain: boolean;
+  description?: string;
 }
 
 export interface WorktreeStatus {
@@ -113,10 +114,15 @@ export async function addWorktree(
     .catch(() => '');
 
   if (remoteHeadResult) {
-    await streamExeca(['git', '-C', baseRepoPath, 'worktree', 'add', '-b', branch, wtPath, remoteHeadResult], onLine);
+    const commit = await execa('git', ['-C', baseRepoPath, 'rev-parse', remoteHeadResult])
+      .then((r) => r.stdout.trim());
+    await streamExeca(['git', '-C', baseRepoPath, 'worktree', 'add', '-b', branch, wtPath, commit], onLine);
   } else {
     await streamExeca(['git', '-C', baseRepoPath, 'worktree', 'add', '-b', branch, wtPath], onLine);
   }
+
+  await execa('git', ['-C', baseRepoPath, 'config', `branch.${branch}.remote`, 'origin']);
+  await execa('git', ['-C', baseRepoPath, 'config', `branch.${branch}.merge`, `refs/heads/${branch}`]);
 }
 
 export async function removeWorktree(baseRepoPath: string, wtPath: string): Promise<void> {
@@ -125,6 +131,15 @@ export async function removeWorktree(baseRepoPath: string, wtPath: string): Prom
 
 export async function deleteBranch(baseRepoPath: string, branch: string, force = false): Promise<void> {
   await execa('git', ['-C', baseRepoPath, 'branch', force ? '-D' : '-d', branch]);
+}
+
+export async function setBranchDescription(baseRepoPath: string, branch: string, description: string): Promise<void> {
+  await execa('git', ['-C', baseRepoPath, 'config', `branch.${branch}.description`, description]);
+}
+
+export async function getBranchDescription(baseRepoPath: string, branch: string): Promise<string> {
+  const result = await execa('git', ['-C', baseRepoPath, 'config', '--get', `branch.${branch}.description`], { reject: false });
+  return result.stdout.trim();
 }
 
 export async function fetchBranch(
